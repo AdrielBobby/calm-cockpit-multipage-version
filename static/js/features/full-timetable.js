@@ -591,7 +591,7 @@ function _buildManageDaySection(day, dayData, subjects) {
 
             <!-- BASE MODE: standard onchange per row -->
             <div id="base-mode-${day}" style="display:${defaultOn ? 'none' : 'flex'}; flex-direction:column; gap:8px;">
-                ${(dayData.base_classes || []).map(c => _renderBaseSlotRow(c, subjects)).join('')}
+                ${(dayData.base_classes || []).map(c => _renderBaseSlotRow(c, subjects, day)).join('')}
                 ${isWeekday ? `
                 <div id="base-new-slots-${day}" style="display:flex; flex-direction:column; gap:8px;"></div>
                 <div style="display:flex; gap:8px; margin-top:8px; align-items:center; flex-wrap:wrap;">
@@ -599,8 +599,8 @@ function _buildManageDaySection(day, dayData, subjects) {
                             style="background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); color: var(--accent); padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 600;">
                         + Add class slot
                     </button>
-                    <button onclick="saveBaseSchedule(${window.jsArg(day)})"
-                            style="background: var(--accent); border: none; color: var(--on-accent); padding: 6px 16px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 700;">
+                    <button id="base-save-${day}" onclick="saveBaseSchedule(${window.jsArg(day)})"
+                            style="${(dayData.base_classes || []).length ? 'display:none; ' : ''}background: var(--accent); border: none; color: var(--on-accent); padding: 6px 16px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 700;">
                         Save schedule
                     </button>
                 </div>` : ''}
@@ -627,16 +627,17 @@ function _buildManageDaySection(day, dayData, subjects) {
         </div>`;
 }
 
-// ── Render a base-timetable slot row (onchange, existing approach) ─
-function _renderBaseSlotRow(c, subjects) {
+// ── Render a base-timetable slot row (edits are staged until Save schedule) ─
+function _renderBaseSlotRow(c, subjects, day) {
+    const dirty = `markBaseDirty(${window.jsArg(day)})`;
     return `
-        <div style="display: flex; gap: 8px; align-items: center; background: var(--tint-1); padding: 8px; border-radius: 8px; border: 1px solid var(--card-border);">
-            <input type="text" value="${c.time}" onchange="updateTimetableEntry(${window.jsArg(c.id)}, this.value, null, null)"
+        <div class="base-slot-row" data-id="${window.esc(c.id)}" style="display: flex; gap: 8px; align-items: center; background: var(--tint-1); padding: 8px; border-radius: 8px; border: 1px solid var(--card-border);">
+            <input type="text" class="bs-start" value="${c.time}" oninput="${dirty}"
                    placeholder="Start" style="width: 70px; background: transparent; border: 1px solid var(--card-border); color: var(--text-main); font-size: 0.8rem; padding: 4px; border-radius: 4px;">
             <span style="color: var(--text-muted); font-size: 0.8rem;">to</span>
-            <input type="text" value="${c.end_time || ''}" onchange="updateTimetableEntry(${window.jsArg(c.id)}, null, this.value, null)"
+            <input type="text" class="bs-end" value="${c.end_time || ''}" oninput="${dirty}"
                    placeholder="End" style="width: 70px; background: transparent; border: 1px solid var(--card-border); color: var(--text-main); font-size: 0.8rem; padding: 4px; border-radius: 4px;">
-            <select onchange="updateTimetableEntry(${window.jsArg(c.id)}, null, null, this.value)"
+            <select class="bs-subject" onchange="${dirty}"
                     style="flex: 1; background: var(--bg-color); border: 1px solid var(--card-border); color: var(--text-main); padding: 4px; border-radius: 4px; font-size: 0.85rem;">
                 <option value="" ${c.subject_id == null ? 'selected' : ''}>None</option>
                 ${window.subjectsData.map(s => `<option value="${s.id}" ${s.id === c.subject_id ? 'selected' : ''}>${window.esc(s.name)}</option>`).join('')}
@@ -725,12 +726,27 @@ window.addBaseSlot = function(day) {
     const row = document.createElement('div');
     row.innerHTML = _renderOverrideSlotRow({}, window.subjectsData || [], day, '', true, Date.now());
     container.appendChild(row.firstElementChild);
+    window.markBaseDirty(day);
 };
 
-// ── Save new base-timetable slots for a weekday, then reload the modal ─
+// ── Reveal "Save schedule" once a base slot has been edited or added ─
+window.markBaseDirty = function(day) {
+    const btn = document.getElementById(`base-save-${day}`);
+    if (btn) btn.style.display = '';
+};
+
+// ── Save edited + new base-timetable slots for a weekday, then reload the modal ─
 window.saveBaseSchedule = async function(day) {
     const container = document.getElementById(`base-new-slots-${day}`);
     if (!container) return;
+
+    const updates = [];
+    document.querySelectorAll(`#base-mode-${day} .base-slot-row`).forEach(row => {
+        const startTime = row.querySelector('.bs-start')?.value?.trim();
+        const endTime   = row.querySelector('.bs-end')?.value?.trim() || null;
+        const subjectId = row.querySelector('.bs-subject')?.value;
+        if (startTime && subjectId) updates.push({ id: row.dataset.id, subject_id: subjectId, start_time: startTime, end_time: endTime });
+    });
 
     const classes = [];
     container.querySelectorAll('.override-slot-row').forEach(row => {
@@ -741,7 +757,7 @@ window.saveBaseSchedule = async function(day) {
         if (startTime && subjectId) classes.push({ subject_id: subjectId, start_time: startTime, end_time: endTime });
     });
 
-    if (classes.length === 0) {
+    if (classes.length === 0 && updates.length === 0) {
         alert('Add at least one slot with a start time and subject.');
         return;
     }
@@ -750,7 +766,7 @@ window.saveBaseSchedule = async function(day) {
         const res = await fetch('/api/timetable/base/save', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ day_of_week: day, classes })
+            body: JSON.stringify({ day_of_week: day, classes, updates })
         });
         const result = await res.json();
         if (result.status === 'success') {
@@ -893,47 +909,4 @@ window.updateTimetableSubjectName = async function(id, name, shortName) {
             if (window.refreshTimetableSnapshot) window.refreshTimetableSnapshot();
         }
     } catch (e) { console.error("Failed to update subject name"); }
-};
-
-// ── Update Timetable Entry (base timetable) ────────────────────────
-window.updateTimetableEntry = async function(id, startTime, endTime, subjectId) {
-    // Find current data
-    let entry = null;
-    for (const day in window.timetableData) {
-        entry = (window.timetableData[day].base_classes || []).find(c => c.id === id);
-        if (entry) break;
-    }
-    if (!entry) {
-        // Fallback: search classes array
-        for (const day in window.timetableData) {
-            entry = window.timetableData[day].classes.find(c => c.id === id);
-            if (entry) break;
-        }
-    }
-    if (!entry) return;
-
-    const payload = {
-        id: id,
-        start_time: startTime || entry.time,
-        end_time: endTime || entry.end_time,
-        subject_id: subjectId || entry.subject_id
-    };
-
-    try {
-        const response = await fetch('/api/timetable/update', {
-            method: 'POST',
-            headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify(payload)
-        });
-        if (response.ok) {
-            // Update local cache (base_classes)
-            entry.time = payload.start_time;
-            entry.end_time = payload.end_time;
-            entry.subject_id = payload.subject_id;
-            const sub = window.subjectsData.find(s => s.id == entry.subject_id);
-            if (sub) { entry.subject = sub.name; entry.short_name = sub.short_name; }
-
-            if (window.refreshTimetableSnapshot) window.refreshTimetableSnapshot();
-        }
-    } catch (e) { console.error("Failed to update timetable entry"); }
 };

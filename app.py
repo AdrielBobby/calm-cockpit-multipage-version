@@ -544,15 +544,27 @@ def update_timetable_entry():
 
 @app.route('/api/timetable/base/save', methods=['POST'])
 def save_timetable_base():
-    """Append new permanent slots to a weekday's base timetable (repeats every week)."""
+    """Apply edits to existing slots and append new permanent slots to a weekday's base timetable (repeats every week)."""
     payload = request.json or {}
     day = payload.get('day_of_week', '')
     classes = payload.get('classes', [])
+    updates = payload.get('updates', [])
 
     if day not in ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'):
         return jsonify({"status": "error", "message": "Base schedule is only for Monday to Friday"}), 400
 
     db = get_db()
+    for u in updates:
+        slot_id    = str(u.get('id') or '').strip()
+        subject_id = str(u.get('subject_id') or '').strip()
+        start_time = (u.get('start_time') or '').strip()
+        end_time   = (u.get('end_time') or '').strip()
+        if not slot_id or not subject_id or not start_time:
+            continue
+        db.execute(
+            'UPDATE timetable SET subject_id = ?, start_time = ?, end_time = ? WHERE id = ? AND day_of_week = ?',
+            (subject_id, start_time, end_time or start_time, slot_id, day)
+        )
     for c in classes:
         subject_id = str(c.get('subject_id') or '').strip()
         start_time = (c.get('start_time') or '').strip()
