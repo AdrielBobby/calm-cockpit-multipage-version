@@ -523,6 +523,7 @@ function _buildManageDaySection(day, dayData, subjects) {
 
     // ── Saturday: override mode is forced ON ─────────────────────
     const forcedOverride = isSaturday;
+    const isWeekday      = !isSaturday && day !== 'Sunday';  // weekdays get permanent base-slot editing
     const toggleId       = `override-toggle-${day}`;
     // Default: Saturday always in override mode; other days OFF by default (unless already overridden)
     const defaultOn = isSaturday || isOverride;
@@ -591,6 +592,18 @@ function _buildManageDaySection(day, dayData, subjects) {
             <!-- BASE MODE: standard onchange per row -->
             <div id="base-mode-${day}" style="display:${defaultOn ? 'none' : 'flex'}; flex-direction:column; gap:8px;">
                 ${(dayData.base_classes || []).map(c => _renderBaseSlotRow(c, subjects)).join('')}
+                ${isWeekday ? `
+                <div id="base-new-slots-${day}" style="display:flex; flex-direction:column; gap:8px;"></div>
+                <div style="display:flex; gap:8px; margin-top:8px; align-items:center; flex-wrap:wrap;">
+                    <button onclick="addBaseSlot(${window.jsArg(day)})"
+                            style="background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); color: var(--accent); padding: 6px 14px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 600;">
+                        + Add class slot
+                    </button>
+                    <button onclick="saveBaseSchedule(${window.jsArg(day)})"
+                            style="background: var(--accent); border: none; color: var(--on-accent); padding: 6px 16px; border-radius: 6px; cursor: pointer; font-size: 0.82rem; font-weight: 700;">
+                        Save schedule
+                    </button>
+                </div>` : ''}
             </div>
 
             <!-- OVERRIDE MODE: full add/remove editor -->
@@ -702,6 +715,55 @@ window.addOverrideSlot = function(day) {
     const row = document.createElement('div');
     row.innerHTML = _renderOverrideSlotRow({}, subjects, day, overrideKey, isNew, Date.now());
     container.appendChild(row.firstElementChild);
+};
+
+// ── Add a new empty base-timetable slot row (weekdays) ────────────
+window.addBaseSlot = function(day) {
+    const container = document.getElementById(`base-new-slots-${day}`);
+    if (!container) return;
+
+    const row = document.createElement('div');
+    row.innerHTML = _renderOverrideSlotRow({}, window.subjectsData || [], day, '', true, Date.now());
+    container.appendChild(row.firstElementChild);
+};
+
+// ── Save new base-timetable slots for a weekday, then reload the modal ─
+window.saveBaseSchedule = async function(day) {
+    const container = document.getElementById(`base-new-slots-${day}`);
+    if (!container) return;
+
+    const classes = [];
+    container.querySelectorAll('.override-slot-row').forEach(row => {
+        const startTime = row.querySelector('.ov-start')?.value?.trim();
+        const endTime   = row.querySelector('.ov-end')?.value?.trim() || null;
+        const rawVal    = row.querySelector('.ov-subject')?.value;
+        const subjectId = rawVal === '' || rawVal == null || rawVal === 'null' ? null : rawVal;
+        if (startTime && subjectId) classes.push({ subject_id: subjectId, start_time: startTime, end_time: endTime });
+    });
+
+    if (classes.length === 0) {
+        alert('Add at least one slot with a start time and subject.');
+        return;
+    }
+
+    try {
+        const res = await fetch('/api/timetable/base/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ day_of_week: day, classes })
+        });
+        const result = await res.json();
+        if (result.status === 'success') {
+            const modalBody = document.getElementById('modal-body');
+            if (modalBody) await window.loadTimetableModal(modalBody);
+            if (window.refreshTimetableSnapshot) window.refreshTimetableSnapshot();
+        } else {
+            alert(result.message || 'Failed to save schedule');
+        }
+    } catch (e) {
+        console.error('Failed to save base schedule', e);
+        alert('Failed to save schedule');
+    }
 };
 
 // ── Remove an override slot row ───────────────────────────────────
