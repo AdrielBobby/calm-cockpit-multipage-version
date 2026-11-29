@@ -14,13 +14,20 @@ window.loadGoalsModal = async function(modalBody) {
                     <input type="text" id="new-goal-text" placeholder="Add a new goal..." style="flex: 1; background: var(--bg-color); border: 1px solid var(--card-border); color: var(--text-main); padding: 10px; border-radius: 8px;">
                     <button onclick="addNewGoal()" style="background: var(--accent); color: var(--on-accent); border: none; padding: 10px 20px; border-radius: 8px; font-weight: bold; cursor: pointer;">Add</button>
                 </div>
-                <button onclick="clearData('goals')" style="background: rgba(239, 68, 68, 0.1); border: 1px solid var(--accent-red); color: var(--accent-red); padding: 10px; border-radius: 8px; cursor: pointer; font-weight: 600; align-self: flex-end;">Clear All Goals</button>
+                <div style="display: flex; gap: 12px; align-self: flex-end;">
+                    <button onclick="clearFinishedGoals()" style="background: color-mix(in srgb, var(--accent) 12%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); color: var(--accent); padding: 10px; border-radius: 8px; cursor: pointer; font-weight: 600;">Clear finished goals</button>
+                    <button onclick="clearData('goals')" style="background: rgba(239, 68, 68, 0.1); border: 1px solid var(--accent-red); color: var(--accent-red); padding: 10px; border-radius: 8px; cursor: pointer; font-weight: 600;">Clear All Goals</button>
+                </div>
             </div>
         `;
 
-        // 2. Goals List
+        // 2. Goals List — this week's goals first, then a Backlog subheading for carried-over ones
         html += `<div style="display: flex; flex-direction: column; gap: 12px;">`;
-        result.data.forEach(goal => {
+        const backlogStart = result.data.findIndex(g => g.backlog);
+        result.data.forEach((goal, i) => {
+            if (i === backlogStart) {
+                html += `<h4 style="margin: 12px 0 0; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Backlog</h4>`;
+            }
             html += `
                 <div style="display: flex; align-items: center; justify-content: space-between; background: var(--tint-1); padding: 12px 16px; border-radius: 12px; border: 1px solid var(--card-border);">
                     <div style="display: flex; align-items: center; gap: 12px; cursor: pointer;" onclick="toggleGoalStatus(${window.jsArg(goal.id)}, ${!goal.completed})">
@@ -86,6 +93,17 @@ window.toggleGoalStatus = async function(id, completed) {
             if (window.refreshGoalsSnapshot) window.refreshGoalsSnapshot();
         }
     } catch (e) { alert("Error updating goal"); }
+};
+
+window.clearFinishedGoals = async function() {
+    if (!confirm('Clear finished goals? Unfinished goals will move to the backlog.')) return;
+    try {
+        const response = await fetch('/api/goals/clear-finished', { method: 'POST' });
+        if (response.ok) {
+            window.loadGoalsModal(document.getElementById('modal-body'));
+            if (window.refreshGoalsSnapshot) window.refreshGoalsSnapshot();
+        }
+    } catch (e) { alert("Error clearing finished goals"); }
 };
 
 window.deleteGoal = async function(id) {

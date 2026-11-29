@@ -116,6 +116,11 @@
                 {% if goals %}
                     <ul class="goals-list">
                     {% for goal in goals %}
+                        {% if goal.backlog and (loop.first or not loop.previtem.backlog) %}
+                    </ul>
+                    <h3 class="goals-backlog-heading" style="margin: 14px 0 8px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Backlog</h3>
+                    <ul class="goals-list">
+                        {% endif %}
                         <li onclick="toggleGoalStatus('{{ goal.id }}', {{ 'false' if goal.completed else 'true' }})" 
                             style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 0.95rem; cursor: pointer; {% if goal.completed %}color: var(--text-muted); text-decoration: line-through;{% endif %}">
                             <div style="width: 18px; height: 18px; border: 2px solid {% if goal.completed %}var(--accent-teal){% else %}var(--card-border){% endif %}; border-radius: 4px; background: {% if goal.completed %}var(--accent-teal){% else %}transparent{% endif %}; display: flex; align-items: center; justify-content: center;">
@@ -237,7 +242,7 @@
     <script src="{{ url_for('static', filename='js/features/attendance-heatmap.js') }}?v=12yb"></script>
     <script src="{{ url_for('static', filename='js/features/semester-migrate.js') }}?v=2"></script>
     <script src="{{ url_for('static', filename='js/features/finance-detail.js') }}?v=12yc"></script>
-    <script src="{{ url_for('static', filename='js/features/goals-modal.js') }}?v=12yc"></script>
+    <script src="{{ url_for('static', filename='js/features/goals-modal.js') }}?v=12yd"></script>
     <script src="{{ url_for('static', filename='js/features/projects-modal.js') }}?v=12yc"></script>
     <script src="{{ url_for('static', filename='js/features/calendar-modal.js') }}?v=12yc"></script>
     <script src="{{ url_for('static', filename='js/features/tile-nav.js') }}?v=14yc"></script>

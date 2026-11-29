@@ -113,9 +113,10 @@ def index():
     # PRD says "Max 4-5 goal items displayed as checkboxes."
     # Filter by current week if possible, otherwise just latest goals
     goals_rows = db.execute(
-        'SELECT id, text, is_completed FROM weekly_goals ORDER BY rowid DESC LIMIT 12'
+        'SELECT id, text, is_completed, is_backlog FROM weekly_goals ORDER BY is_backlog, rowid DESC LIMIT 12'
     ).fetchall()
-    weekly_goals = [{"id": r['id'], "text": r['text'], "completed": bool(r['is_completed'])} for r in goals_rows]
+    weekly_goals = [{"id": r['id'], "text": r['text'], "completed": bool(r['is_completed']),
+                     "backlog": bool(r['is_backlog'])} for r in goals_rows]
 
     # --- 6. Projects ---
     # PRD says "Only projects with status in_progress."
@@ -1092,9 +1093,19 @@ def delete_goal(id):
 @app.route('/api/goals/all', methods=['GET'])
 def get_goals():
     db = get_db()
-    rows = db.execute('SELECT id, text, is_completed FROM weekly_goals ORDER BY rowid DESC').fetchall()
-    data = [{"id": r['id'], "text": r['text'], "completed": bool(r['is_completed'])} for r in rows]
+    rows = db.execute('SELECT id, text, is_completed, is_backlog FROM weekly_goals ORDER BY is_backlog, rowid DESC').fetchall()
+    data = [{"id": r['id'], "text": r['text'], "completed": bool(r['is_completed']),
+             "backlog": bool(r['is_backlog'])} for r in rows]
     return jsonify({"status": "success", "data": data})
+
+@app.route('/api/goals/clear-finished', methods=['POST'])
+def clear_finished_goals():
+    """Delete completed goals; whatever is still unfinished moves to the backlog."""
+    db = get_db()
+    db.execute('DELETE FROM weekly_goals WHERE is_completed = 1')
+    db.execute('UPDATE weekly_goals SET is_backlog = 1')
+    db.commit()
+    return jsonify({"status": "success"})
 
 @app.route('/api/projects/add', methods=['POST'])
 def add_project():
@@ -2698,6 +2709,8 @@ def init_db_schema():
                                'python scripts/migrate_text_ids.py' % ', '.join(stale[:3]))
         if 'set_weights' not in [c['name'] for c in db.execute('PRAGMA table_info(gym_exercise_log)')]:
             db.execute('ALTER TABLE gym_exercise_log ADD COLUMN set_weights TEXT')
+        if 'is_backlog' not in [c['name'] for c in db.execute('PRAGMA table_info(weekly_goals)')]:
+            db.execute('ALTER TABLE weekly_goals ADD COLUMN is_backlog BOOLEAN NOT NULL DEFAULT 0')
         # Project links moved from boards to nodes; older DBs keep an unused boards.project_id column.
         db.execute('DROP INDEX IF EXISTS ux_boards_project')
         for sql in text_ids.INDEXES:

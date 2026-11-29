@@ -296,7 +296,11 @@ window.refreshGoalsSnapshot = async function() {
         if (result.status === 'success') {
             const goals = result.data.slice(0, 12); // Max 12
             let html = '<ul style="list-style: none; padding: 0;">';
-            goals.forEach(goal => {
+            const backlogStart = goals.findIndex(g => g.backlog);
+            goals.forEach((goal, i) => {
+                if (i === backlogStart) {
+                    html += `</ul><h3 class="goals-backlog-heading" style="margin: 14px 0 8px; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted);">Backlog</h3><ul style="list-style: none; padding: 0;">`;
+                }
                 html += `
                     <li onclick="toggleGoalStatus(${window.jsArg(goal.id)}, ${!goal.completed})" 
                         style="display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 0.95rem; cursor: pointer; ${goal.completed ? 'color: var(--text-muted); text-decoration: line-through;' : ''}">

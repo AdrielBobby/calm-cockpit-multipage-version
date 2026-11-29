@@ -292,7 +292,8 @@ TABLES = {
         text TEXT NOT NULL,
         notes TEXT,
         is_completed BOOLEAN NOT NULL DEFAULT 0,
-        carried_from_goal_id TEXT
+        carried_from_goal_id TEXT,
+        is_backlog BOOLEAN NOT NULL DEFAULT 0
     )''',
     'weekly_overrides': '''CREATE TABLE weekly_overrides (
         id         TEXT PRIMARY KEY,
