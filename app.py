@@ -542,6 +542,31 @@ def update_timetable_entry():
     db.commit()
     return jsonify({"status": "success"})
 
+@app.route('/api/timetable/base/save', methods=['POST'])
+def save_timetable_base():
+    """Append new permanent slots to a weekday's base timetable (repeats every week)."""
+    payload = request.json or {}
+    day = payload.get('day_of_week', '')
+    classes = payload.get('classes', [])
+
+    if day not in ('Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'):
+        return jsonify({"status": "error", "message": "Base schedule is only for Monday to Friday"}), 400
+
+    db = get_db()
+    for c in classes:
+        subject_id = str(c.get('subject_id') or '').strip()
+        start_time = (c.get('start_time') or '').strip()
+        end_time   = (c.get('end_time') or '').strip()
+        if not subject_id or not start_time:  # a base slot needs a subject and a start time
+            continue
+        # id left NULL so the tt_<n> trigger auto-numbers it
+        db.execute(
+            'INSERT INTO timetable (id, day_of_week, subject_id, start_time, end_time) VALUES (NULL, ?, ?, ?, ?)',
+            (day, subject_id, start_time, end_time or start_time)
+        )
+    db.commit()
+    return jsonify({"status": "success"})
+
 # ── Weekly Override Routes ────────────────────────────────────────
 
 @app.route('/api/timetable/override/save', methods=['POST'])
