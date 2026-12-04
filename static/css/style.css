@@ -1804,7 +1804,8 @@ body {
 .acad-marks-card .tile-header { flex-wrap: wrap; overflow: visible; }
 
 @media (max-width: 767px) {
-    .view-nav { padding: 0 8px; gap: 2px; scrollbar-width: none; }
+    /* Clear space above the tabs keeps them out of the translucent status-bar blur on iOS */
+    .view-nav { height: calc(var(--nav-h) + 40px); padding: 0 8px; gap: 2px; scrollbar-width: none; }
     .view-nav::-webkit-scrollbar { display: none; }
     .view-nav-tab { padding: 10px 12px; }
 }
