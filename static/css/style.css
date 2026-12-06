@@ -2742,6 +2742,27 @@ body.focus-immersive { overflow: hidden; }
 .torn-event-time { color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
 .torn-meta { display: block; color: var(--text-muted); font-size: 0.8rem; margin-top: 2px; }
 .torn-list dd.is-warn { color: var(--accent-red); }
+
+.torn-war { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius);
+    padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.torn-war-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 14px; }
+.torn-war-head h2 { font-size: 1rem; }
+.torn-war-lead { font-size: 0.8rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; }
+.torn-war-lead.is-ahead { background: color-mix(in srgb, var(--accent-teal) 18%, transparent); color: var(--accent-teal); }
+.torn-war-lead.is-behind { background: color-mix(in srgb, var(--accent-red) 18%, transparent); color: var(--accent-red); }
+.torn-war-target { margin-left: auto; color: var(--text-muted); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.torn-war-scores { display: flex; justify-content: space-between; gap: 16px; margin-bottom: -6px; }
+.torn-war-side { min-width: 0; }
+.torn-war-side.is-them { text-align: right; }
+.torn-war-split { height: 14px; border-radius: 7px; background: var(--accent-red); overflow: hidden; }
+.torn-war-split-us { height: 100%; background: var(--accent-teal); transition: width var(--transition); }
+.torn-war-name { font-size: 0.8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.torn-war-score { font-size: 1.75rem; font-weight: 700; line-height: 1.15; }
+.torn-war-vs { color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.torn-war-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 20px; font-size: 0.85rem; }
+.torn-war-cell dt { color: var(--text-muted); font-size: 0.75rem; }
+.torn-war-cell dd { font-weight: 600; }
+.torn-war-cell dd.is-warn { color: var(--accent-red); }
 .torn-log-controls { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .torn-log-controls select { max-width: 240px; }
 
@@ -2750,6 +2771,11 @@ body.focus-immersive { overflow: hidden; }
     .torn-grid { gap: 12px; grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }
     .torn-grid > [data-area] { grid-area: auto; }
     .torn-event { grid-template-columns: 1fr; gap: 2px; }
+    .torn-war { padding: 14px; }
+    .torn-war-target { margin-left: 0; width: 100%; }
+    .torn-war-score { font-size: 1.4rem; }
+    .torn-war-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .torn-war-cell.is-wide { grid-column: 1 / -1; }
     .torn-log-controls { width: 100%; }
     .torn-log-controls select { flex: 1; max-width: none; }
 }

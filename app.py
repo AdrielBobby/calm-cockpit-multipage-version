@@ -2661,6 +2661,99 @@ def torn_user():
         _torn_cache.update(at=time.time(), data=data)
         return jsonify({"status": "success", "fetched_at": _torn_cache['at'], "stale": False, "data": data})
 
+TORN_WAR_CACHE_SECONDS = 20
+TORN_WAR_ATTACK_PAGES = 3  # 100 attacks a page; enough for any one player's war
+_torn_war_cache = {'at': 0, 'data': None}
+_torn_war_me = {}
+_torn_war_lock = threading.Lock()
+
+def _torn_war_member_counts(members):
+    """Reduce a roster to the few counts the war bar shows."""
+    counts = {'total': len(members), 'online': 0, 'idle': 0, 'okay': 0, 'hospital': 0, 'away': 0}
+    for m in members:
+        last = (m.get('last_action') or {}).get('status')
+        state = (m.get('status') or {}).get('state')
+        counts['online'] += last == 'Online'
+        counts['idle'] += last == 'Idle'
+        counts['okay'] += state == 'Okay'
+        counts['hospital'] += state == 'Hospital'
+        counts['away'] += state in ('Traveling', 'Abroad')
+    return counts
+
+def _torn_war_hits(key, me_id, enemy_id, since):
+    """My ranked-war attacks on the enemy faction since the war began (newest pages first)."""
+    count, respect, to = 0, 0.0, None
+    for _ in range(TORN_WAR_ATTACK_PAGES):
+        params = {'from': since, 'limit': 100, 'sort': 'desc'}
+        if to:
+            params['to'] = to
+        attacks = _torn_get('/v2/user/attacks', params, key).get('attacks') or []
+        for a in attacks:
+            if (a.get('attacker') or {}).get('id') == me_id and ((a.get('defender') or {}).get('faction') or {}).get('id') == enemy_id:
+                count += 1
+                respect += a.get('respect_gain') or 0
+        if len(attacks) < 100:
+            return {'count': count, 'respect': round(respect, 2), 'capped': False}
+        to = min(a['started'] for a in attacks) - 1
+    return {'count': count, 'respect': round(respect, 2), 'capped': True}
+
+def _torn_war(key):
+    """The active ranked war (or None) with both sides' score, chain and roster counts."""
+    if not _torn_war_me:
+        me = _torn_cache['data'] or _torn_get('/user/', {'selections': 'profile'}, key)
+        _torn_war_me.update(player_id=me.get('player_id'), faction_id=(me.get('faction') or {}).get('faction_id'))
+    if not _torn_war_me.get('faction_id'):
+        return None
+    ranked = (_torn_get('/v2/faction/wars', {}, key).get('wars') or {}).get('ranked')
+    if not ranked or ranked.get('end') or ranked.get('winner'):
+        return None
+    sides = {f['id']: f for f in ranked.get('factions') or []}
+    us = sides.get(_torn_war_me['faction_id'])
+    them = next((f for fid, f in sides.items() if fid != _torn_war_me['faction_id']), None)
+    if not us or not them:
+        return None
+    war = {'id': ranked.get('war_id'), 'start': ranked.get('start'), 'target': ranked.get('target'),
+           'us': {'id': us['id'], 'name': us.get('name'), 'score': us.get('score') or 0},
+           'them': {'id': them['id'], 'name': them.get('name'), 'score': them.get('score') or 0},
+           'missing': []}
+    pieces = {
+        'chain_us': lambda: _torn_get('/v2/faction/chain', {}, key).get('chain'),
+        'chain_them': lambda: _torn_get(f"/v2/faction/{them['id']}/chain", {}, key).get('chain'),
+        'members_us': lambda: _torn_war_member_counts(
+            _torn_get('/v2/faction/members', {'striptags': 'true'}, key).get('members') or []),
+        'members_them': lambda: _torn_war_member_counts(
+            _torn_get(f"/v2/faction/{them['id']}/members", {'striptags': 'true'}, key).get('members') or []),
+        'hits': lambda: _torn_war_hits(key, _torn_war_me['player_id'], them['id'], war['start']),
+    }
+    for name, fetch in pieces.items():
+        try:
+            war[name] = fetch()
+        except TornError:
+            war[name] = None
+            war['missing'].append(name)
+    return war
+
+@app.route('/api/torn/war', methods=['GET'])
+def torn_war():
+    key = os.environ.get('TORN_API_KEY', '').strip()
+    if not key:
+        return jsonify({"status": "error", "code": "no_key",
+                        "message": "Set TORN_API_KEY before starting the server."}), 503
+    with _torn_war_lock:
+        cached = _torn_war_cache['data']
+        if _torn_war_cache['at'] and time.time() - _torn_war_cache['at'] < TORN_WAR_CACHE_SECONDS:
+            return jsonify({"status": "success", "fetched_at": _torn_war_cache['at'], "stale": False, "war": cached})
+        try:
+            war = _torn_war(key)
+        except TornError as e:
+            return jsonify({"status": "error", "code": e.code, "message": f"Torn says: {e}"}), 502
+        except (urllib.error.URLError, TimeoutError, ValueError) as e:
+            if _torn_war_cache['at']:
+                return jsonify({"status": "success", "fetched_at": _torn_war_cache['at'], "stale": True, "war": cached})
+            return jsonify({"status": "error", "message": f"Could not reach Torn ({e})."}), 502
+        _torn_war_cache.update(at=time.time(), data=war)
+        return jsonify({"status": "success", "fetched_at": _torn_war_cache['at'], "stale": False, "war": war})
+
 @app.route('/api/torn/log', methods=['GET'])
 def torn_log():
     key = os.environ.get('TORN_API_KEY', '').strip()

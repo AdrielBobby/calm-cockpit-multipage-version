@@ -18,12 +18,15 @@
                 <li>In Torn, open <strong>Settings &rarr; API Keys</strong> and create a <strong>Custom</strong> key with
                     <code>profile</code>, <code>bars</code>, <code>cooldowns</code>, <code>travel</code>,
                     <code>money</code>, <code>battlestats</code>, <code>events</code>, <code>notifications</code>,
-                    <code>jobpoints</code>, <code>messages</code>, <code>property</code> and company <code>profile</code>/<code>employees</code>
+                    <code>jobpoints</code>, <code>messages</code>, <code>property</code>, faction
+                    <code>wars</code>/<code>chain</code>/<code>members</code>, <code>attacks</code> and company <code>profile</code>/<code>employees</code>
                     (or just use a <strong>Limited</strong> key). The categorised log needs a <strong>Full Access</strong> key.</li>
                 <li>Add <code>set TORN_API_KEY=your_key</code> to <code>start-cockpit.bat</code> above the line that starts Flask.</li>
                 <li>Restart the server and reload this page.</li>
             </ol>
         </section>
+
+        <section class="torn-war" id="torn-war" aria-label="Ranked war" hidden></section>
 
         <div class="torn-grid" id="torn-main" hidden>
             <section class="tile torn-status-card" data-area="status">
@@ -93,5 +96,5 @@
 {% endblock %}
 
 {% block scripts %}
-    <script src="{{ url_for('static', filename='js/features/torn.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/features/torn.js') }}?v=6"></script>
 {% endblock %}

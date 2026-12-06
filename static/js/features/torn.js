@@ -13,7 +13,7 @@
     ];
 
     const LOG_CAT_KEY = 'torn.logCat';
-    const state = { data: null, fetchedAt: 0, stale: false, pollTimer: null, logCat: '', logLoaded: false, polls: 0, upkeep: null };
+    const state = { data: null, fetchedAt: 0, stale: false, pollTimer: null, logCat: '', logLoaded: false, polls: 0, upkeep: null, war: null };
     try { state.logCat = localStorage.getItem(LOG_CAT_KEY) || ''; } catch (e) { /* storage unavailable */ }
 
     async function api(url) {
@@ -292,12 +292,86 @@
     });
     $('torn-log-refresh').addEventListener('click', loadLog);
 
+    /* ── Ranked war bar: shown only while a war is active ──────── */
+    const warAge = () => Math.max(0, Date.now() / 1000 - state.war.fetchedAt);
+    const warNow = () => (state.data ? tornNow() : Date.now() / 1000);
+
+    // Rough time to reach the target at this side's average pace since the war began.
+    function warEta(score, target, elapsed) {
+        if (score >= target) return 'Target reached';
+        if (elapsed < 3600 || score <= 0) return '–';
+        return '~' + dur((target - score) / (score / elapsed));
+    }
+
+    function warChain(c) {
+        if (!c) return '–';
+        if (!c.current) return 'None';
+        const left = Math.max(0, (c.timeout || 0) - warAge());
+        return `${num(c.current)}${c.max ? ' / ' + num(c.max) : ''} · ${dur(left)}`;
+    }
+
+    function warRoster(m) {
+        if (!m) return '–';
+        return `${m.online} online · ${m.okay} okay · ${m.hospital} hosp · ${m.away} away`;
+    }
+
+    function renderWar() {
+        const el = $('torn-war');
+        const w = state.war && state.war.data;
+        el.hidden = !w;
+        if (!w) return;
+        const { us, them, target } = w;
+        const elapsed = Math.max(0, warNow() - w.start);
+        const diff = us.score - them.score;
+        const total = us.score + them.score;
+        const usPct = total ? us.score / total * 100 : 50;
+        const side = (s, cls) => `
+            <div class="torn-war-side ${cls}">
+                <div class="torn-war-name">${esc(s.name || 'Faction')}</div>
+                <div class="torn-war-score torn-num">${num(s.score)}</div>
+            </div>`;
+        const chainWarn = (c) => (c && c.current && (c.timeout || 0) - warAge() < 60 ? ' is-warn' : '');
+        const cell = (label, value, cls, wide) => `<div class="torn-war-cell${wide ? ' is-wide' : ''}"><dt>${esc(label)}</dt><dd class="torn-num${cls || ''}">${esc(value)}</dd></div>`;
+        const h = w.hits;
+        $('torn-war').innerHTML = `
+            <div class="torn-war-head">
+                <h2>Ranked war</h2>
+                <span class="torn-war-lead ${diff >= 0 ? 'is-ahead' : 'is-behind'}">${diff === 0 ? 'Tied' : (diff > 0 ? 'Leading by ' : 'Behind by ') + num(Math.abs(diff))}</span>
+                <span class="torn-war-target">Target ${num(target)} · running ${dur(elapsed)}</span>
+            </div>
+            <div class="torn-war-scores">${side(us, 'is-us')}${side(them, 'is-them')}</div>
+            <div class="torn-war-split" role="img" aria-label="Score split: ${esc(us.name || 'us')} ${Math.round(usPct)}%, ${esc(them.name || 'them')} ${Math.round(100 - usPct)}%">
+                <div class="torn-war-split-us" style="width:${usPct}%"></div>
+            </div>
+            <dl class="torn-war-stats">
+                ${cell('Our ETA', warEta(us.score, target, elapsed))}
+                ${cell('Their ETA', warEta(them.score, target, elapsed))}
+                ${cell('Our chain', warChain(w.chain_us), chainWarn(w.chain_us))}
+                ${cell('Their chain', warChain(w.chain_them), chainWarn(w.chain_them))}
+                ${cell('Their members', warRoster(w.members_them), '', true)}
+                ${cell('Our members', warRoster(w.members_us), '', true)}
+                ${cell('My hits', h ? `${num(h.count)}${h.capped ? '+' : ''} · ${num(Math.round(h.respect))} respect` : '–')}
+            </dl>`;
+    }
+
+    async function loadWar() {
+        try {
+            const json = await api('/api/torn/war');
+            state.war = { data: json.war, fetchedAt: json.fetched_at };
+        } catch (e) {
+            // The war bar is a bonus: a failure keeps the last bar and never touches the page status line.
+            if (e.code === 'no_key') state.war = null;
+        }
+        renderWar();
+    }
+
     function renderLive() {
         const d = state.data;
         if (!d) return;
         renderStatus(d);
         renderBars(d);
         renderTimers(d);
+        renderWar();
         const s = Math.round(age());
         $('torn-updated').textContent = (state.stale ? 'Offline, showing data from ' : 'Updated ') + (s < 2 ? 'just now' : s + 's ago');
     }
@@ -331,6 +405,7 @@
                 loadLog();
             }
             if (state.polls++ % UPKEEP_EVERY_POLLS === 0) loadUpkeep();
+            loadWar();
         } catch (e) {
             if (e.code === 'no_key') {
                 $('torn-setup').hidden = false;
