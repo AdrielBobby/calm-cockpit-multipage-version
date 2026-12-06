@@ -26,6 +26,8 @@
             </ol>
         </section>
 
+        <section class="torn-flight" id="torn-travel" aria-label="Travel" hidden></section>
+
         <section class="torn-war" id="torn-war" aria-label="Ranked war" hidden></section>
 
         <div class="torn-grid" id="torn-main" hidden>
@@ -45,7 +47,6 @@
             <section class="tile" data-area="cool">
                 <div class="tile-header"><h2>Cooldowns</h2></div>
                 <dl class="torn-list" id="torn-cooldowns"></dl>
-                <div id="torn-travel"></div>
             </section>
 
             <section class="tile" data-area="money">
@@ -96,5 +97,5 @@
 {% endblock %}
 
 {% block scripts %}
-    <script src="{{ url_for('static', filename='js/features/torn.js') }}?v=8"></script>
+    <script src="{{ url_for('static', filename='js/features/torn.js') }}?v=10"></script>
 {% endblock %}

@@ -2728,8 +2728,12 @@ body.focus-immersive { overflow: hidden; }
 .torn-list dt { color: var(--text-muted); }
 .torn-list dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .torn-list .acad-hint { grid-column: 1 / -1; margin: 0; }
-.torn-travel { margin-top: 16px; padding: 10px 12px; border-radius: 8px; background: var(--tint-2);
-    display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; }
+.torn-flight { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: var(--radius);
+    padding: 12px 20px; display: flex; flex-direction: column; gap: 8px; }
+.torn-flight[hidden] { display: none; }
+.torn-flight-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; }
+.torn-flight-track { height: 10px; border-radius: 5px; background: var(--tint-2); overflow: hidden; }
+.torn-flight-fill { height: 100%; background: var(--accent-teal); transition: width var(--transition); }
 
 .torn-badges { margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; }
 .torn-badge { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
@@ -2763,6 +2767,14 @@ body.focus-immersive { overflow: hidden; }
 .torn-war-cell dt { color: var(--text-muted); font-size: 0.75rem; }
 .torn-war-cell dd { font-weight: 600; }
 .torn-war-cell dd.is-warn { color: var(--accent-red); }
+.torn-collapse { flex: none; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: none;
+    color: var(--text-muted); cursor: pointer; display: grid; place-items: center; }
+.torn-collapse::before { content: ''; border: solid transparent; border-width: 5px 0 5px 8px; border-left-color: currentColor;
+    transform: rotate(90deg); transition: transform var(--transition); }
+.torn-collapse:hover { background: var(--tint-2); color: var(--text-main); }
+.torn-collapse:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.is-collapsed .torn-collapse::before { transform: none; }
+.is-collapsed > :not(.tile-header) { display: none; }
 .torn-log-controls { margin-left: auto; display: flex; align-items: center; gap: 6px; }
 .torn-log-controls select { max-width: 240px; }
 

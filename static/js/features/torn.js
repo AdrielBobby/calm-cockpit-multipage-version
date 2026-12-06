@@ -117,9 +117,15 @@
 
         const tr = d.travel || {};
         const left = tr.timestamp ? tr.timestamp - tornNow() : 0;
-        $('torn-travel').innerHTML = left > 0
-            ? `<div class="torn-travel"><strong>Flying to ${esc(tr.destination)}</strong><span class="torn-num">Lands in ${dur(left)}</span></div>`
-            : '';
+        const el = $('torn-travel');
+        el.hidden = !(left > 0);
+        if (left <= 0) { state.flightTotal = 0; return; }
+        // Torn gives the departure time; if it's missing, use the longest remaining time we've seen.
+        const total = tr.departed ? tr.timestamp - tr.departed : (state.flightTotal = Math.max(state.flightTotal || 0, left));
+        const pct = total > 0 ? Math.min(100, Math.max(0, (1 - left / total) * 100)) : 0;
+        el.innerHTML = `
+            <div class="torn-flight-head"><strong>Flying to ${esc(tr.destination)}</strong><span class="torn-num">Lands in ${dur(left)}</span></div>
+            <div class="torn-flight-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><div class="torn-flight-fill" style="width:${pct}%"></div></div>`;
     }
 
     function renderMoney(d) {
@@ -446,6 +452,32 @@
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) clearTimeout(state.pollTimer);
         else refresh();
+    });
+
+    /* ── Collapsible tiles: Events, Messages and Log fold down to their heading ── */
+    const COLLAPSE_KEY = 'torn.collapsed';
+    let collapsed = [];
+    try { collapsed = JSON.parse(localStorage.getItem(COLLAPSE_KEY)) || []; } catch (e) { /* storage unavailable */ }
+
+    document.querySelectorAll('.torn-events-card, .torn-messages-card, .torn-log-card').forEach((card) => {
+        const key = card.dataset.area;
+        const header = card.querySelector('.tile-header');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'torn-collapse';
+        const apply = (isCollapsed) => {
+            card.classList.toggle('is-collapsed', isCollapsed);
+            btn.setAttribute('aria-expanded', String(!isCollapsed));
+            btn.setAttribute('aria-label', (isCollapsed ? 'Expand ' : 'Collapse ') + header.querySelector('h2').textContent);
+        };
+        apply(collapsed.includes(key));
+        btn.addEventListener('click', () => {
+            const now = !card.classList.contains('is-collapsed');
+            apply(now);
+            collapsed = collapsed.filter((k) => k !== key).concat(now ? [key] : []);
+            try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify(collapsed)); } catch (e) { /* storage unavailable */ }
+        });
+        header.prepend(btn);
     });
 
     setInterval(renderLive, 1000);
