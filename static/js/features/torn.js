@@ -135,9 +135,34 @@
     function renderBattle(d) {
         if (d.missing.includes('battlestats')) { $('torn-battle').innerHTML = noAccess('battlestats'); return; }
         const keys = ['strength', 'defense', 'speed', 'dexterity'];
+        const cap = (k) => k[0].toUpperCase() + k.slice(1);
         const total = d.total || keys.reduce((s, k) => s + Number(d[k] || 0), 0);
-        $('torn-battle').innerHTML = rows(keys.map((k) => [k[0].toUpperCase() + k.slice(1), num(d[k])])
-            .concat([['Total', num(total)]]));
+        // Torn adds a stat's modifiers together (e.g. -8% and -35% = -43%) and applies the sum to the base stat.
+        const mod = (k) => Number(d[k + '_modifier'] || 0);
+        const eff = (k) => Math.round(Number(d[k] || 0) * (1 + mod(k) / 100));
+        const pct = (n) => (n > 0 ? '+' : '−') + Math.abs(n) + '%';
+        if (!keys.some((k) => mod(k))) {
+            $('torn-battle').innerHTML = rows(keys.map((k) => [cap(k), num(d[k])]).concat([['Total', num(total)]]));
+            return;
+        }
+        const effTotal = keys.reduce((s, k) => s + eff(k), 0);
+        const net = total ? Math.round((effTotal / total - 1) * 1000) / 10 : 0;
+        const pairs = keys.map((k) => [cap(k), mod(k) ? `${num(d[k])} → ${num(eff(k))} (${pct(mod(k))})` : num(d[k])])
+            .concat([['Base total', num(total)], ['Effective total', `${num(effTotal)} (${pct(net)})`, net < 0 ? 'is-warn' : '']]);
+
+        // One explanation per distinct set of effects (usually all four stats share them).
+        const short = (s) => String(s).replace(/^([+-]?\d+%) to \w+ from (.+)$/, '$1 $2');
+        const groups = new Map();
+        keys.forEach((k) => {
+            const sig = (d[k + '_info'] || []).map(short).join(', ') || 'no effects';
+            groups.set(sig, (groups.get(sig) || []).concat(cap(k)));
+        });
+        const explain = [...groups].map(([sig, names]) => {
+            const m = mod(keys.find((k) => names.includes(cap(k))));
+            return `${groups.size > 1 ? names.join(', ') + ': ' : ''}${sig}${m ? ` = ${pct(m)} total` : ''}`;
+        }).join(' · ');
+        $('torn-battle').innerHTML = rows(pairs)
+            + `<p class="acad-hint">Effective stat = base × (1 ${net < 0 ? '−' : '+'} ${Math.abs(net)}%). Effects add together: ${esc(explain)}.</p>`;
     }
 
     function renderEvents(d) {
