@@ -2794,14 +2794,15 @@ def torn_log():
 # checkbox (done flag) or github (commit count fetched from GitHub, nothing stored).
 
 RESOLUTION_TYPES = ('weight', 'counter', 'checkbox', 'github')
-RESOLUTION_DEFAULTS = [  # (title, type, target, start_value), seeded once
-    ('Weigh 60 kg', 'weight', 60, 70),
-    ('Get 10 certificates', 'counter', 10, None),
-    ('1000 commits on GitHub', 'github', 1000, None),
-    ('Build 5 new projects', 'counter', 5, None),
-    ('Get a paid internship', 'checkbox', None, None),
-    ('Take part in 5 hackathons', 'counter', 5, None),
-    ('Finish 50 CTF labs', 'counter', 50, None),
+RESOLUTION_DIFFICULTIES = ('easy', 'medium', 'hard')
+RESOLUTION_DEFAULTS = [  # (title, type, target, start_value, difficulty), seeded once
+    ('Weigh 60 kg', 'weight', 60, 70, 'medium'),
+    ('Get 10 certificates', 'counter', 10, None, 'medium'),
+    ('1000 commits on GitHub', 'github', 1000, None, 'hard'),
+    ('Build 5 new projects', 'counter', 5, None, 'medium'),
+    ('Get a paid internship', 'checkbox', None, None, 'hard'),
+    ('Take part in 5 hackathons', 'counter', 5, None, 'easy'),
+    ('Finish 50 CTF labs', 'counter', 50, None, 'easy'),
 ]
 
 def _resolution_year():
@@ -2814,9 +2815,24 @@ def _seed_resolutions(db):
     if db.execute("SELECT 1 FROM app_settings WHERE key = 'resolutions_seeded'").fetchone():
         return
     year = _resolution_year()
-    db.executemany('INSERT INTO resolutions (year, title, type, target, start_value, position) VALUES (?, ?, ?, ?, ?, ?)',
-                   [(year, *r, i) for i, r in enumerate(RESOLUTION_DEFAULTS)])
+    db.executemany('INSERT INTO resolutions (year, title, type, target, start_value, difficulty, position) '
+                   'VALUES (?, ?, ?, ?, ?, ?, ?)', [(year, *r, i) for i, r in enumerate(RESOLUTION_DEFAULTS)])
     db.execute("INSERT INTO app_settings (key, value) VALUES ('resolutions_seeded', '1')")
+
+def _migrate_resolution_difficulty(db):
+    """Older DBs predate the difficulty tag: add the column and tag the seeded resolutions still under their seeded title."""
+    if 'difficulty' in [c['name'] for c in db.execute('PRAGMA table_info(resolutions)')]:
+        return
+    db.execute("ALTER TABLE resolutions ADD COLUMN difficulty TEXT "
+               "CHECK(difficulty IS NULL OR difficulty IN ('easy', 'medium', 'hard'))")
+    db.executemany('UPDATE resolutions SET difficulty = ? WHERE title = ? AND type = ?',
+                   [(d, title, kind) for title, kind, _, _, d in RESOLUTION_DEFAULTS])
+
+def _difficulty(value):
+    """A difficulty from a payload: (value or None, ok)."""
+    if value in (None, ''):
+        return None, True
+    return value, value in RESOLUTION_DIFFICULTIES
 
 def _opt_float(value):
     if value is None or str(value).strip() == '':
@@ -2837,7 +2853,8 @@ def get_resolutions():
         entries.setdefault(e['resolution_id'], []).append(
             {"id": e['id'], "name": e['name'], "value": e['value'], "date": e['entry_date']})
     data = [{"id": r['id'], "title": r['title'], "type": r['type'], "target": r['target'],
-             "start_value": r['start_value'], "done": bool(r['done']), "entries": entries.get(r['id'], [])}
+             "start_value": r['start_value'], "done": bool(r['done']), "difficulty": r['difficulty'],
+             "entries": entries.get(r['id'], [])}
             for r in rows]
     return jsonify({"status": "success", "year": year, "years": years, "data": data})
 
@@ -2856,10 +2873,13 @@ def add_resolution():
         return jsonify({"status": "error", "message": "Set a target."}), 400
     if data['type'] == 'weight' and start is None:
         return jsonify({"status": "error", "message": "Set a starting weight."}), 400
+    difficulty, ok = _difficulty(data.get('difficulty'))
+    if not ok:
+        return jsonify({"status": "error", "message": "Difficulty must be easy, medium or hard."}), 400
     db = get_db()
     pos = db.execute('SELECT COALESCE(MAX(position), -1) + 1 FROM resolutions WHERE year = ?', (year,)).fetchone()[0]
-    cur = db.execute('INSERT INTO resolutions (year, title, type, target, start_value, position) VALUES (?, ?, ?, ?, ?, ?)',
-                     (year, title, data['type'], target, start, pos))
+    cur = db.execute('INSERT INTO resolutions (year, title, type, target, start_value, difficulty, position) '
+                     'VALUES (?, ?, ?, ?, ?, ?, ?)', (year, title, data['type'], target, start, difficulty, pos))
     new_id = inserted_id(db, 'resolutions', cur)
     db.commit()
     return jsonify({"status": "success", "id": new_id})
@@ -2881,6 +2901,11 @@ def update_resolution(id):
         return jsonify({"status": "error", "message": "Target and start must be numbers."}), 400
     if 'done' in data:
         sets.append('done = ?'); args.append(1 if data['done'] else 0)
+    if 'difficulty' in data:
+        difficulty, ok = _difficulty(data['difficulty'])
+        if not ok:
+            return jsonify({"status": "error", "message": "Difficulty must be easy, medium or hard."}), 400
+        sets.append('difficulty = ?'); args.append(difficulty)
     if not sets:
         return jsonify({"status": "error", "message": "Nothing to update."}), 400
     db = get_db()
@@ -3011,6 +3036,7 @@ def init_db_schema():
         text_ids.install_triggers(db)
         db.executemany('INSERT OR IGNORE INTO board_categories (name, colour, is_preset) VALUES (?, ?, 1)',
                        SCRAP_PRESET_CATEGORIES)
+        _migrate_resolution_difficulty(db)
         _seed_resolutions(db)
         db.commit()
 

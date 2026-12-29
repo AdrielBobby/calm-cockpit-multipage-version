@@ -26,6 +26,13 @@
                         <option value="checkbox">Checkbox</option>
                         <option value="github">GitHub commits</option>
                     </select></label>
+                <label class="acad-field"><span>Difficulty</span>
+                    <select class="acad-input" name="difficulty">
+                        <option value="">None</option>
+                        <option value="easy">Easy</option>
+                        <option value="medium" selected>Medium</option>
+                        <option value="hard">Hard</option>
+                    </select></label>
                 <label class="acad-field" id="res-add-target"><span>Target</span>
                     <input class="acad-input acad-input-sm" name="target" type="number" min="0" step="any"></label>
                 <label class="acad-field" id="res-add-start" hidden><span>Start (kg)</span>
@@ -38,5 +45,5 @@
 
 {% block scripts %}
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-    <script src="{{ url_for('static', filename='js/features/resolutions.js') }}?v=3"></script>
+    <script src="{{ url_for('static', filename='js/features/resolutions.js') }}?v=5"></script>
 {% endblock %}

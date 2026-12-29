@@ -254,7 +254,8 @@ TABLES = {
         target      REAL,
         start_value REAL,
         done        INTEGER NOT NULL DEFAULT 0,
-        position    INTEGER NOT NULL DEFAULT 0
+        position    INTEGER NOT NULL DEFAULT 0,
+        difficulty  TEXT CHECK(difficulty IS NULL OR difficulty IN ('easy', 'medium', 'hard'))
     )''',
     'semester_marks': '''CREATE TABLE semester_marks (
         id TEXT PRIMARY KEY,

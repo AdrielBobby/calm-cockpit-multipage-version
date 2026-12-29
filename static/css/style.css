@@ -2833,6 +2833,23 @@ body.focus-immersive { overflow: hidden; }
 .res-head-btn.is-danger { background: color-mix(in srgb, var(--accent-red) 15%, transparent); color: var(--accent-red); font-weight: 600; }
 .res-head-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* Difficulty tag sits right after the title; Edit/✕ are pushed to the far end. With a mouse they float over the
+   top-right corner and show on hover/focus, so narrow tiles keep the whole title. */
+.res-card .tile-header h2 { flex: 0 1 auto; }
+.res-head-actions { flex: none; margin-left: auto; display: flex; gap: 2px; }
+@media (hover: hover) {
+    .res-head-actions { position: absolute; top: 14px; right: 14px; padding: 2px; border-radius: 10px;
+        background: var(--card-bg); box-shadow: 0 0 0 1px var(--card-border); opacity: 0; transition: opacity var(--transition); }
+    .res-card:hover .res-head-actions, .res-card:focus-within .res-head-actions,
+    .res-head-actions:has(.is-danger) { opacity: 1; }
+}
+.res-diff { flex: none; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    padding: 2px 8px; border-radius: 999px; --diff: var(--text-muted);
+    color: var(--diff); background: color-mix(in srgb, var(--diff) 15%, transparent); }
+.res-diff-easy { --diff: var(--accent-teal); }
+.res-diff-medium { --diff: var(--accent-yellow); }
+.res-diff-hard { --diff: var(--accent-red); }
+
 /* Stat row + bar: identical in every card so they line up across a row. */
 .res-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .res-big { font-size: 1.9rem; font-weight: 700; line-height: 1; }

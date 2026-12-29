@@ -133,9 +133,19 @@
         return `${stat(fmt(d.commits), p.pct, ` / ${fmt(r.target)}`)}<p class="res-note">${note}</p>`;
     }
 
+    const DIFFICULTIES = [['easy', 'Easy'], ['medium', 'Medium'], ['hard', 'Hard']];
+    const diffTag = (d) => {
+        const hit = DIFFICULTIES.find(([k]) => k === d);
+        return hit ? `<span class="res-diff res-diff-${hit[0]}">${hit[1]}</span>` : '';
+    };
+
     function editForm(r) {
         return `<form class="res-edit" data-edit-form="${esc(r.id)}">
             <label class="acad-field res-grow"><span>Title</span><input class="acad-input" name="title" value="${esc(r.title)}" maxlength="120" required></label>
+            <label class="acad-field"><span>Difficulty</span><select class="acad-input" name="difficulty">
+                <option value="">None</option>${DIFFICULTIES.map(([k, label]) =>
+                    `<option value="${k}"${r.difficulty === k ? ' selected' : ''}>${label}</option>`).join('')}
+            </select></label>
             ${r.type !== 'checkbox' ? `<label class="acad-field"><span>Target</span>
                 <input class="acad-input acad-input-sm" name="target" type="number" min="0" step="any" value="${r.target ?? ''}" required></label>` : ''}
             ${r.type === 'weight' ? `<label class="acad-field"><span>Start</span>
@@ -152,9 +162,12 @@
         return `<section class="tile res-card res-${size(r)} res-${r.type}${p.pct >= 100 ? ' is-complete' : ''}" data-id="${esc(r.id)}">
             <div class="tile-header">
                 <h2 title="${esc(r.title)}">${esc(r.title)}</h2>
-                <button type="button" class="res-head-btn" data-edit="${esc(r.id)}" aria-label="Edit ${esc(r.title)}">Edit</button>
-                <button type="button" class="res-head-btn${confirming ? ' is-danger' : ''}" data-delete="${esc(r.id)}"
-                    aria-label="${confirming ? 'Confirm delete' : 'Delete'} ${esc(r.title)}">${confirming ? 'Delete?' : window.icon('x', { size: 16 })}</button>
+                ${diffTag(r.difficulty)}
+                <span class="res-head-actions">
+                    <button type="button" class="res-head-btn" data-edit="${esc(r.id)}" aria-label="Edit ${esc(r.title)}">Edit</button>
+                    <button type="button" class="res-head-btn${confirming ? ' is-danger' : ''}" data-delete="${esc(r.id)}"
+                        aria-label="${confirming ? 'Confirm delete' : 'Delete'} ${esc(r.title)}">${confirming ? 'Delete?' : window.icon('x', { size: 16 })}</button>
+                </span>
             </div>
             ${state.editing === r.id ? editForm(r) : ''}
             <div class="res-body">${body}</div>
