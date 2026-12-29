@@ -13,6 +13,7 @@ Calm Cockpit is a single-user student dashboard: an at-a-glance Overview plus de
 | **Scrapbook** (`/scrapbook`) | Boards of linked nodes, each with a canvas of notes, images and pins joined by strings. Image uploads are stored on disk. |
 | **Focus** (`/focus`) | Paste a study plan, turn it into Pomodoro sessions and run the timer. |
 | **Torn** (`/torn`) | Live view of your Torn account (status, bars, cooldowns, travel, money, battle stats, company and job points, property rent and upkeep, events, messages, and the log filtered by category) via the Torn API. Polls every 30s; timers tick locally. Needs `TORN_API_KEY`. |
+| **Resolutions** (`/resolutions`) | Yearly resolutions with progress by type: weight (weigh-ins with a graph), counters (named entries such as certificates or CTF labs), checkboxes, and GitHub commits counted automatically. Needs `GITHUB_TOKEN` for the commit count. |
 
 Other behaviour worth knowing:
 - **Close attendance / migrate semester:** from the attendance modal you can close the semester's attendance. While closed, marking is blocked and the timetable tiles are empty. "Migrate to next sem" wipes the timetable, subjects, holidays and attendance and seeds the next semester's subjects.
@@ -42,6 +43,7 @@ There is no separate init step. On start-up the app creates any missing tables, 
 
 ### Environment variables
 - `COCKPIT_DB`: path to use instead of `instance/cockpit.db`.
+- `GITHUB_TOKEN`: a GitHub personal access token (classic, `read:user`; add `repo` to include private repos) for the commit count on the Resolutions page. It counts default-branch commits from the contribution graph, refreshed at most every 10 minutes. The token stays on the server.
 - `TORN_API_KEY`: your Torn API key for the Torn page. A Limited key covers everything except the log, which needs a Full Access key; without one the Log card says so and the rest still works. The key stays on the server; The account view refreshes from Torn at most once every 30 seconds, and each log category at most once a minute.
 
 ### Old databases with numeric ids

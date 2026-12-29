@@ -13,6 +13,7 @@ ID_PREFIX = {
     'focus_sessions': 'fsess', 'gym_exercise_log': 'gxl', 'gym_log': 'glog', 'gym_preset': 'gpre',
     'gym_preset_exercise': 'gpex', 'holidays': 'hol', 'internal_marks': 'imark',
     'override_attendance': 'oatt', 'project_logs': 'log', 'projects': 'proj',
+    'resolution_entries': 'rlog', 'resolutions': 'res',
     'semester_marks': 'smark', 'semesters': 'sem', 'subjects': 'subj', 'timetable': 'slot',
     'timetable_variations': 'tvar', 'transactions': 'txn', 'weekly_goals': 'goal',
     'weekly_overrides': 'wov', 'workout_sets': 'wset', 'workouts': 'wk',
@@ -38,6 +39,7 @@ FOREIGN_KEYS = {
     'internal_marks': [('semester_id', 'semesters')],
     'override_attendance': [('subject_id', 'subjects')],
     'project_logs': [('project_id', 'projects')],
+    'resolution_entries': [('resolution_id', 'resolutions')],
     'semester_marks': [('semester_id', 'semesters')],
     'timetable': [('subject_id', 'subjects')],
     'timetable_variations': [('timetable_id', 'timetable'), ('subject_id', 'subjects')],
@@ -237,6 +239,23 @@ TABLES = {
         target_date TEXT,
         last_updated TEXT
     )''',
+    'resolution_entries': '''CREATE TABLE resolution_entries (
+        id            TEXT PRIMARY KEY,
+        resolution_id TEXT NOT NULL,
+        name          TEXT NOT NULL DEFAULT '',
+        value         REAL,
+        entry_date    TEXT NOT NULL
+    )''',
+    'resolutions': '''CREATE TABLE resolutions (
+        id          TEXT PRIMARY KEY,
+        year        INTEGER NOT NULL,
+        title       TEXT NOT NULL,
+        type        TEXT NOT NULL CHECK(type IN ('weight', 'counter', 'checkbox', 'github')),
+        target      REAL,
+        start_value REAL,
+        done        INTEGER NOT NULL DEFAULT 0,
+        position    INTEGER NOT NULL DEFAULT 0
+    )''',
     'semester_marks': '''CREATE TABLE semester_marks (
         id TEXT PRIMARY KEY,
         semester_id TEXT NOT NULL,
@@ -326,6 +345,7 @@ INDEXES = [
     'CREATE INDEX IF NOT EXISTS ix_board_nodes_board ON board_nodes (board_id)',
     'CREATE INDEX IF NOT EXISTS ix_focus_sessions_plan ON focus_sessions (plan_id)',
     'CREATE INDEX IF NOT EXISTS ix_gym_ex_log ON gym_exercise_log (log_id)',
+    'CREATE INDEX IF NOT EXISTS ix_resolution_entries_res ON resolution_entries (resolution_id)',
     'CREATE UNIQUE INDEX IF NOT EXISTS ux_board_nodes_project ON board_nodes (project_id) WHERE project_id IS NOT NULL',
     'CREATE UNIQUE INDEX IF NOT EXISTS ux_override_att ON override_attendance (week_key, subject_id, start_time, date)',
     'CREATE UNIQUE INDEX IF NOT EXISTS ux_override_slot ON weekly_overrides (week_key, start_time)',

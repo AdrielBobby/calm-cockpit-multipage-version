@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+
+{% block content %}
+    <main class="res-page">
+        <header class="acad-header">
+            <div>
+                <h1 class="acad-title">Resolutions</h1>
+                <p class="res-overall" id="res-overall"></p>
+            </div>
+            <span class="res-year" id="res-year"></span>
+        </header>
+
+        <p class="acad-status" id="res-status" role="status" aria-live="polite"></p>
+
+        <div class="res-grid" id="res-grid"></div>
+
+        <section class="tile res-add is-collapsed">
+            <div class="tile-header"><h2>Add a resolution</h2></div>
+            <form class="acad-form-row" id="res-add-form">
+                <label class="acad-field acad-field-grow"><span>Title</span>
+                    <input class="acad-input" name="title" required maxlength="120" placeholder="Read 12 books"></label>
+                <label class="acad-field"><span>Type</span>
+                    <select class="acad-input" name="type" id="res-add-type">
+                        <option value="counter">Counter (named entries)</option>
+                        <option value="weight">Weight (weigh-ins)</option>
+                        <option value="checkbox">Checkbox</option>
+                        <option value="github">GitHub commits</option>
+                    </select></label>
+                <label class="acad-field" id="res-add-target"><span>Target</span>
+                    <input class="acad-input acad-input-sm" name="target" type="number" min="0" step="any"></label>
+                <label class="acad-field" id="res-add-start" hidden><span>Start (kg)</span>
+                    <input class="acad-input acad-input-sm" name="start_value" type="number" min="0" step="0.1"></label>
+                <button type="submit" class="acad-btn acad-btn-primary">Add</button>
+            </form>
+        </section>
+    </main>
+{% endblock %}
+
+{% block scripts %}
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="{{ url_for('static', filename='js/features/resolutions.js') }}?v=3"></script>
+{% endblock %}

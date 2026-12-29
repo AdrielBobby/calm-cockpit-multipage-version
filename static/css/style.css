@@ -2791,3 +2791,111 @@ body.focus-immersive { overflow: hidden; }
     .torn-log-controls { width: 100%; }
     .torn-log-controls select { flex: 1; max-width: none; }
 }
+
+/* ═══ Resolutions ═══ */
+.res-page {
+    width: 100%;
+    max-width: 1920px;
+    margin: 0 auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.res-page [hidden] { display: none; }
+.res-page .acad-status:empty { display: none; }
+.res-page code { background: var(--tint-2); padding: 1px 5px; border-radius: 4px; font-size: 0.85em; }
+.res-overall { color: var(--text-muted); font-size: 0.9rem; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.res-year { font-size: 1.6rem; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* Puzzle grid: fixed-height rows, cards span by size (weight 2x2, big counters 1x3, the rest 1x1)
+   and the script sorts big-first so dense packing leaves no holes. */
+.res-grid { display: grid; gap: 16px; grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-auto-rows: 300px; grid-auto-flow: dense; }
+.res-grid > .res-xl { grid-column: span 2; grid-row: span 2; }
+.res-grid > .res-tall { grid-row: span 3; }
+.res-empty { grid-column: 1 / -1; }
+/* Two columns: weight becomes one full-width row (it's already wide) and the rest still pack without holes. */
+@media (max-width: 1279px) {
+    .res-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .res-grid > .res-xl { grid-row: span 1; }
+}
+
+.res-card { gap: 10px; min-height: 0; overflow: hidden; }
+.res-card .tile-header { margin-bottom: 0; }
+.res-card.is-complete { border-color: color-mix(in srgb, var(--accent-teal) 55%, var(--card-border)); }
+.res-card.is-complete .tile-header h2::after { content: ' ✓'; color: var(--accent-teal); }
+.res-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.res-head-btn { flex: none; min-width: 32px; min-height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: none;
+    color: var(--text-muted); font: inherit; font-size: 0.8rem; cursor: pointer; display: inline-flex; align-items: center;
+    justify-content: center; transition: var(--transition); }
+.res-head-btn:hover { background: var(--tint-2); color: var(--text-main); }
+.res-head-btn.is-danger { background: color-mix(in srgb, var(--accent-red) 15%, transparent); color: var(--accent-red); font-weight: 600; }
+.res-head-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Stat row + bar: identical in every card so they line up across a row. */
+.res-stat { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.res-big { font-size: 1.9rem; font-weight: 700; line-height: 1; }
+.res-big small { font-size: 0.95rem; font-weight: 600; color: var(--text-muted); margin-left: 2px; }
+.res-pct { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+.res-track { flex: none; height: 8px; border-radius: 4px; background: var(--tint-3); overflow: hidden; }
+.res-fill { height: 100%; border-radius: inherit; background: var(--accent); transition: width var(--transition); }
+.is-complete .res-fill { background: var(--accent-teal); }
+.res-note { font-size: 0.8rem; color: var(--text-muted); }
+
+/* Entry list fills the middle and scrolls; the input row stays pinned to the bottom. */
+.res-entries { flex: 1; min-height: 0; list-style: none; display: flex; flex-direction: column; overflow-y: auto; }
+.res-entries li { flex: none; display: flex; align-items: center; gap: 10px; padding-left: 2px;
+    border-bottom: 1px solid var(--card-border); font-size: 0.9rem; }
+.res-entries li:last-child { border-bottom: 0; }
+.res-entries .acad-icon-btn { min-width: 30px; min-height: 30px; }
+.res-entry-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.res-entry-date { color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
+.res-empty-list { flex: 1; display: grid; place-items: center; color: var(--text-muted); font-size: 0.85rem; }
+
+.res-entry-form { flex: none; display: flex; align-items: center; gap: 6px; margin-top: auto; }
+.res-entry-form .acad-btn { flex: none; padding: 8px 14px; }
+.res-grow { flex: 1 1 0; min-width: 0; }
+.res-date { flex: none; width: 8.6rem; font-size: 0.8rem; padding: 8px 6px; }
+.res-edit { flex: none; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; padding: 10px; border-radius: 8px;
+    background: var(--tint-1); }
+.res-edit .res-grow { flex-basis: 140px; }
+.res-page .acad-btn:not(.acad-btn-primary) { background: var(--tint-2); color: var(--text-main); }
+
+/* Weight: chart on the left, numbers, log form and recent weigh-ins on the right. */
+.res-weight .res-body { flex-direction: row; gap: 20px; }
+.res-weight-chart { position: relative; flex: 1.6 1 0; min-width: 0; }
+.res-weight-chart .acad-empty { height: 100%; display: grid; place-items: center; padding: 0; }
+.res-weight-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+
+/* Checkbox: one big toggle that fills the tile. */
+.res-toggle { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+    border: 2px dashed var(--card-border); border-radius: 12px; background: none; color: var(--text-main); font: inherit;
+    cursor: pointer; transition: var(--transition); }
+.res-toggle:hover { border-color: var(--accent); background: var(--tint-1); }
+.res-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.res-toggle-box { width: 44px; height: 44px; border-radius: 10px; border: 2px solid var(--text-muted); display: grid; place-items: center; }
+.res-toggle-text { font-size: 1.3rem; font-weight: 700; }
+.res-toggle-hint { font-size: 0.75rem; color: var(--text-muted); }
+.res-toggle.is-done { border-style: solid; border-color: var(--accent-teal);
+    background: color-mix(in srgb, var(--accent-teal) 12%, transparent); }
+.res-toggle.is-done .res-toggle-box { background: var(--accent-teal); border-color: var(--accent-teal); color: var(--bg-color); }
+.res-toggle.is-done .res-toggle-text { color: var(--accent-teal); }
+
+.res-setup { font-size: 0.8rem; line-height: 1.5; min-height: 0; overflow-y: auto; }
+.res-setup summary { cursor: pointer; color: var(--accent); font-weight: 600; width: fit-content; }
+.res-setup ol { padding-left: 18px; margin-top: 6px; display: flex; flex-direction: column; gap: 4px; }
+
+/* Add card: folds to its heading (triangle from .torn-collapse); the whole header toggles it. */
+.res-add .tile-header { cursor: pointer; }
+.res-add.is-collapsed .tile-header { margin-bottom: 0; }
+
+@media (max-width: 767px) {
+    .res-page { padding: 12px; }
+    .res-grid { gap: 12px; grid-template-columns: minmax(0, 1fr); grid-auto-rows: auto; }
+    .res-grid > .res-xl, .res-grid > .res-tall { grid-column: auto; grid-row: auto; }
+    .res-weight .res-body { flex-direction: column; }
+    .res-weight-chart { flex: none; height: 220px; }
+    .res-entries { max-height: 240px; }
+    .res-sm .res-toggle { min-height: 140px; }
+}

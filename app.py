@@ -212,6 +212,10 @@ def focus():
 def torn():
     return render_template('torn.html', active_view='torn')
 
+@app.route('/resolutions')
+def resolutions():
+    return render_template('resolutions.html', active_view='resolutions')
+
 # --- API Routes ---
 
 @app.route('/api/next-id/<table>', methods=['GET'])
@@ -2785,6 +2789,202 @@ def torn_log():
                         "entries": cached['entries'], "item_names": cached['item_names']})
 
 
+# --- Resolution Routes ---
+# Yearly resolutions. Progress depends on the type: weight (weigh-ins), counter (named entries),
+# checkbox (done flag) or github (commit count fetched from GitHub, nothing stored).
+
+RESOLUTION_TYPES = ('weight', 'counter', 'checkbox', 'github')
+RESOLUTION_DEFAULTS = [  # (title, type, target, start_value), seeded once
+    ('Weigh 60 kg', 'weight', 60, 70),
+    ('Get 10 certificates', 'counter', 10, None),
+    ('1000 commits on GitHub', 'github', 1000, None),
+    ('Build 5 new projects', 'counter', 5, None),
+    ('Get a paid internship', 'checkbox', None, None),
+    ('Take part in 5 hackathons', 'counter', 5, None),
+    ('Finish 50 CTF labs', 'counter', 50, None),
+]
+
+def _resolution_year():
+    """The year resolutions are being made for: next year once December starts."""
+    now = datetime.now()
+    return now.year + (1 if now.month == 12 else 0)
+
+def _seed_resolutions(db):
+    """Seed the starter list once; deleting them later must not bring them back."""
+    if db.execute("SELECT 1 FROM app_settings WHERE key = 'resolutions_seeded'").fetchone():
+        return
+    year = _resolution_year()
+    db.executemany('INSERT INTO resolutions (year, title, type, target, start_value, position) VALUES (?, ?, ?, ?, ?, ?)',
+                   [(year, *r, i) for i, r in enumerate(RESOLUTION_DEFAULTS)])
+    db.execute("INSERT INTO app_settings (key, value) VALUES ('resolutions_seeded', '1')")
+
+def _opt_float(value):
+    if value is None or str(value).strip() == '':
+        return None
+    return float(value)
+
+@app.route('/api/resolutions', methods=['GET'])
+def get_resolutions():
+    db = get_db()
+    years = [r[0] for r in db.execute('SELECT DISTINCT year FROM resolutions ORDER BY year')]
+    year = request.args.get('year', type=int) or _resolution_year()
+    if 'year' not in request.args and year not in years and years:
+        year = years[-1]
+    rows = db.execute('SELECT * FROM resolutions WHERE year = ? ORDER BY position, rowid', (year,)).fetchall()
+    entries = {}
+    for e in db.execute('''SELECT e.* FROM resolution_entries e JOIN resolutions r ON r.id = e.resolution_id
+                           WHERE r.year = ? ORDER BY e.entry_date, e.rowid''', (year,)):
+        entries.setdefault(e['resolution_id'], []).append(
+            {"id": e['id'], "name": e['name'], "value": e['value'], "date": e['entry_date']})
+    data = [{"id": r['id'], "title": r['title'], "type": r['type'], "target": r['target'],
+             "start_value": r['start_value'], "done": bool(r['done']), "entries": entries.get(r['id'], [])}
+            for r in rows]
+    return jsonify({"status": "success", "year": year, "years": years, "data": data})
+
+@app.route('/api/resolutions', methods=['POST'])
+def add_resolution():
+    data = request.json or {}
+    title = (data.get('title') or '').strip()
+    if not title or data.get('type') not in RESOLUTION_TYPES:
+        return jsonify({"status": "error", "message": "A title and a valid type are required."}), 400
+    try:
+        target, start = _opt_float(data.get('target')), _opt_float(data.get('start_value'))
+        year = int(data.get('year') or datetime.now().year)
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Target, start and year must be numbers."}), 400
+    if data['type'] != 'checkbox' and not target:
+        return jsonify({"status": "error", "message": "Set a target."}), 400
+    if data['type'] == 'weight' and start is None:
+        return jsonify({"status": "error", "message": "Set a starting weight."}), 400
+    db = get_db()
+    pos = db.execute('SELECT COALESCE(MAX(position), -1) + 1 FROM resolutions WHERE year = ?', (year,)).fetchone()[0]
+    cur = db.execute('INSERT INTO resolutions (year, title, type, target, start_value, position) VALUES (?, ?, ?, ?, ?, ?)',
+                     (year, title, data['type'], target, start, pos))
+    new_id = inserted_id(db, 'resolutions', cur)
+    db.commit()
+    return jsonify({"status": "success", "id": new_id})
+
+@app.route('/api/resolutions/<tid:id>', methods=['PATCH'])
+def update_resolution(id):
+    data = request.json or {}
+    sets, args = [], []
+    if 'title' in data:
+        title = (data.get('title') or '').strip()
+        if not title:
+            return jsonify({"status": "error", "message": "The title can't be empty."}), 400
+        sets.append('title = ?'); args.append(title)
+    try:
+        for col in ('target', 'start_value'):
+            if col in data:
+                sets.append(f'{col} = ?'); args.append(_opt_float(data[col]))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Target and start must be numbers."}), 400
+    if 'done' in data:
+        sets.append('done = ?'); args.append(1 if data['done'] else 0)
+    if not sets:
+        return jsonify({"status": "error", "message": "Nothing to update."}), 400
+    db = get_db()
+    db.execute(f'UPDATE resolutions SET {", ".join(sets)} WHERE id = ?', (*args, id))
+    db.commit()
+    return jsonify({"status": "success"})
+
+@app.route('/api/resolutions/<tid:id>', methods=['DELETE'])
+def delete_resolution(id):
+    db = get_db()
+    db.execute('DELETE FROM resolution_entries WHERE resolution_id = ?', (id,))
+    db.execute('DELETE FROM resolutions WHERE id = ?', (id,))
+    db.commit()
+    return jsonify({"status": "success"})
+
+@app.route('/api/resolutions/<tid:id>/entries', methods=['POST'])
+def add_resolution_entry(id):
+    data = request.json or {}
+    db = get_db()
+    res = db.execute('SELECT type FROM resolutions WHERE id = ?', (id,)).fetchone()
+    if not res:
+        return jsonify({"status": "error", "message": "Resolution not found."}), 404
+    name = (data.get('name') or '').strip()
+    entry_date = data.get('date') or datetime.now().strftime('%Y-%m-%d')
+    try:
+        datetime.strptime(entry_date, '%Y-%m-%d')
+        value = _opt_float(data.get('value'))
+    except (TypeError, ValueError):
+        return jsonify({"status": "error", "message": "Check the date and value."}), 400
+    if res['type'] == 'weight' and (value is None or value <= 0):
+        return jsonify({"status": "error", "message": "Enter your weight."}), 400
+    if res['type'] == 'counter' and not name:
+        return jsonify({"status": "error", "message": "Give it a name."}), 400
+    if res['type'] not in ('weight', 'counter'):
+        return jsonify({"status": "error", "message": "This resolution doesn't take entries."}), 400
+    cur = db.execute('INSERT INTO resolution_entries (resolution_id, name, value, entry_date) VALUES (?, ?, ?, ?)',
+                     (id, name, value, entry_date))
+    new_id = inserted_id(db, 'resolution_entries', cur)
+    db.commit()
+    return jsonify({"status": "success", "id": new_id})
+
+@app.route('/api/resolution-entries/<tid:id>', methods=['DELETE'])
+def delete_resolution_entry(id):
+    db = get_db()
+    db.execute('DELETE FROM resolution_entries WHERE id = ?', (id,))
+    db.commit()
+    return jsonify({"status": "success"})
+
+# Commit count for the year from GitHub's contribution graph (same numbers as the green squares).
+# The token stays on the server (GITHUB_TOKEN env var); results are cached per year.
+GITHUB_GRAPHQL = 'https://api.github.com/graphql'
+GITHUB_CACHE_SECONDS = 600
+_github_cache = {}
+_github_lock = threading.Lock()
+
+def _github_commits(token, year):
+    now = datetime.utcnow()
+    end = min(now, datetime(year, 12, 31, 23, 59, 59))
+    start = datetime(year, 1, 1)
+    query = '''query($from: DateTime!, $to: DateTime!) { viewer { login
+        contributionsCollection(from: $from, to: $to) { totalCommitContributions restrictedContributionsCount } } }'''
+    if end < start:  # the year hasn't started; still ask so a bad token shows up now
+        start, end = now - timedelta(days=1), now
+    body = json.dumps({'query': query, 'variables': {'from': start.strftime('%Y-%m-%dT%H:%M:%SZ'),
+                                                      'to': end.strftime('%Y-%m-%dT%H:%M:%SZ')}}).encode()
+    req = urllib.request.Request(GITHUB_GRAPHQL, data=body, headers={
+        'Authorization': f'bearer {token}', 'Content-Type': 'application/json', 'User-Agent': 'calm-cockpit'})
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        data = json.loads(resp.read().decode('utf-8'))
+    if data.get('errors'):
+        raise ValueError(data['errors'][0].get('message') or 'GitHub API error')
+    viewer = data['data']['viewer']
+    coll = viewer['contributionsCollection']
+    started = datetime(year, 1, 1) <= now
+    return {'login': viewer['login'], 'commits': coll['totalCommitContributions'] if started else 0,
+            'private_hidden': coll['restrictedContributionsCount'] if started else 0, 'started': started}
+
+@app.route('/api/resolutions/github', methods=['GET'])
+def resolutions_github():
+    token = os.environ.get('GITHUB_TOKEN', '').strip()
+    if not token:
+        return jsonify({"status": "error", "code": "no_key",
+                        "message": "Set GITHUB_TOKEN before starting the server."}), 503
+    year = request.args.get('year', type=int) or datetime.now().year
+    with _github_lock:
+        cached = _github_cache.get(year)
+        if cached and time.time() - cached['at'] < GITHUB_CACHE_SECONDS:
+            return jsonify({"status": "success", "fetched_at": cached['at'], "stale": False, "data": cached['data']})
+        try:
+            data = _github_commits(token, year)
+        except urllib.error.HTTPError as e:
+            if e.code == 401:
+                return jsonify({"status": "error", "code": "bad_key", "message": "GitHub rejected the token."}), 502
+            if cached:
+                return jsonify({"status": "success", "fetched_at": cached['at'], "stale": True, "data": cached['data']})
+            return jsonify({"status": "error", "message": f"GitHub error ({e.code})."}), 502
+        except (urllib.error.URLError, TimeoutError, ValueError, KeyError, TypeError) as e:
+            if cached:
+                return jsonify({"status": "success", "fetched_at": cached['at'], "stale": True, "data": cached['data']})
+            return jsonify({"status": "error", "message": f"Could not reach GitHub ({e})."}), 502
+        _github_cache[year] = {'at': time.time(), 'data': data}
+        return jsonify({"status": "success", "fetched_at": time.time(), "stale": False, "data": data})
+
+
 def init_db_schema():
     with app.app_context():
         db = get_db()
@@ -2811,6 +3011,7 @@ def init_db_schema():
         text_ids.install_triggers(db)
         db.executemany('INSERT OR IGNORE INTO board_categories (name, colour, is_preset) VALUES (?, ?, 1)',
                        SCRAP_PRESET_CATEGORIES)
+        _seed_resolutions(db)
         db.commit()
 
 init_db_schema()
